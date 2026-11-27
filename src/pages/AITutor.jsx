@@ -45,6 +45,7 @@ const renderTutorResponse = (content) => content.split(/\r?\n/).map((line, index
 const AITutor = () => {
     const {csrf} = useAuth();
     const [query, setQuery] = useState("");
+    const [language, setLanguage] = useState("English");
     const [activeTab, setActiveTab] = useState("standard");
     const [standardMessages, setStandardMessages] = useState([]);
     const [streamMessages, setStreamMessages] = useState([]);
@@ -133,7 +134,7 @@ const AITutor = () => {
 
             callApiStream(
                 "/gemini/stream/ai",
-                {query: cleanedQuestion},
+                {query: cleanedQuestion, language},
                 csrf,
                 (chunk) => {
                     receivedAnyText = receivedAnyText || chunk.length > 0;
@@ -163,7 +164,7 @@ const AITutor = () => {
         callApi(
             "POST",
             "/gemini/ai",
-            {query: cleanedQuestion},
+            {query: cleanedQuestion, language},
             null,
             (data) => {
                 setStandardLoading(false);
@@ -310,6 +311,20 @@ const AITutor = () => {
                     {error && <p className="tutor-error" role="alert">{error}</p>}
 
                     <form className="tutor-composer" onSubmit={handleSubmit}>
+                        <div className="tutor-language-picker">
+                            <label htmlFor="tutor-language">Response language</label>
+                            <select
+                                id="tutor-language"
+                                value={language}
+                                onChange={(event) => setLanguage(event.target.value)}
+                                disabled={isLoading}
+                            >
+                                <option value="English">English</option>
+                                <option value="Telugu">Telugu</option>
+                                <option value="Tamil">Tamil</option>
+                                <option value="Hindi">Hindi</option>
+                            </select>
+                        </div>
                         <label className="tutor-visually-hidden" htmlFor="tutor-question">Ask your AI tutor</label>
                         <textarea
                             id="tutor-question"
