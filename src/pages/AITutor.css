@@ -367,6 +367,214 @@
     font-size: 0.94em;
 }
 
+.tutor-tokenization-results {
+    width: min(100%, 820px);
+    padding: 12px;
+    border: 1px solid #eeeaf4;
+    border-radius: 3px 11px 11px;
+    background: #fbfaff;
+}
+
+.tutor-tokenization-summary {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    gap: 9px;
+    margin-bottom: 11px;
+}
+
+.tutor-tokenization-language {
+    flex: 0 0 auto;
+    padding: 4px 7px;
+    border-radius: 5px;
+    background: var(--tutor-violet-soft);
+    color: var(--tutor-violet-dark);
+    font-size: 9px;
+    font-weight: 700;
+}
+
+.tutor-tokenization-query {
+    min-width: 0;
+    color: #514b5d;
+    font-size: 11px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.tutor-tokenizer-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.tutor-tokenizer-card {
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid #eae6f0;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.tutor-tokenizer-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 9px;
+}
+
+.tutor-tokenizer-card-header h4 {
+    margin: 0 0 4px;
+    color: #302a3b;
+    font-size: 11px;
+    font-weight: 720;
+}
+
+.tutor-tokenizer-card-header code {
+    display: block;
+    max-width: 100%;
+    padding: 0;
+    background: transparent;
+    color: #898292;
+    font-size: 9px;
+    overflow-wrap: anywhere;
+}
+
+.tutor-token-count {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: baseline;
+    gap: 3px;
+    color: var(--tutor-violet);
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.tutor-token-count small {
+    color: #8c8695;
+    font-size: 8px;
+    font-weight: 550;
+}
+
+.tutor-token-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.tutor-token-item {
+    display: inline-flex;
+    max-width: 100%;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px 7px;
+    border: 1px solid #eeeaf4;
+    border-radius: 6px;
+    background: #fbfaff;
+}
+
+.tutor-token-item code {
+    padding: 0;
+    background: transparent;
+    color: #51409a;
+    font-size: 10px;
+    overflow-wrap: anywhere;
+}
+
+.tutor-token-item small {
+    color: #918a9c;
+    font-size: 8px;
+}
+
+.tutor-economics-card {
+    margin-top: 10px;
+    padding: 11px;
+    border: 1px solid #eae6f0;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.tutor-economics-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.tutor-economics-header h4 {
+    margin: 0 0 4px;
+    color: #302a3b;
+    font-size: 11px;
+    font-weight: 720;
+}
+
+.tutor-economics-header > div > span {
+    color: #898292;
+    font-size: 9px;
+}
+
+.tutor-pricing-status,
+.tutor-context-fit {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 7px;
+    border-radius: 999px;
+    background: #f3f1f5;
+    color: #777181;
+    font-size: 8px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+.tutor-pricing-status.is-configured,
+.tutor-context-fit.is-fit {
+    background: #eaf7f0;
+    color: #27835d;
+}
+
+.tutor-economics-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.tutor-economics-metric {
+    min-width: 0;
+    padding: 9px;
+    border-radius: 6px;
+    background: #fbfaff;
+}
+
+.tutor-economics-metric h5 {
+    margin: 0 0 7px;
+    color: #51409a;
+    font-size: 9px;
+    font-weight: 700;
+}
+
+.tutor-economics-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 0;
+    color: #777181;
+    font-size: 9px;
+}
+
+.tutor-economics-row strong {
+    color: #393344;
+    font-size: 9px;
+    font-weight: 650;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.tutor-context-fit {
+    margin-top: 5px;
+}
+
 .tutor-thinking {
     display: flex;
     align-items: center;
@@ -626,6 +834,14 @@
     .tutor-mode-tabs button {
         flex: 1;
         padding: 0 8px;
+    }
+
+    .tutor-tokenizer-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .tutor-economics-grid {
+        grid-template-columns: 1fr;
     }
 
     .tutor-chat-header {
