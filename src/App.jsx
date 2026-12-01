@@ -8,6 +8,7 @@ import Dashboard from "./pages/Dashboard";
 import CourseManager from "./pages/CourseManager";
 import MyProfile from "./pages/MyProfile";
 import AITutor from "./pages/AITutor";
+import AutoRegressive from "./pages/AutoRegressive";
 import MainLayout from "./pages/MainLayout";
 
 const App = () => {
@@ -25,6 +26,7 @@ const App = () => {
                     <Route path="/courses" element={<CourseManager />} />
                     <Route path="/aitutor" element={<AITutor />} />
                     <Route path="/profile" element={<MyProfile />} />
+                    <Route path="/autoregressive" element={<AutoRegressive />} />
                   </Route>
               </Route>
 

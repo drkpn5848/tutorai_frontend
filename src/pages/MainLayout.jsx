@@ -11,7 +11,8 @@ import {
     PanelLeftOpen,
     UserRound,
     Library,
-    X
+    X,
+    Workflow
 } from "lucide-react";
 import {useAuth} from "../context/AuthContext";
 import "./MainLayout.css";
@@ -83,6 +84,7 @@ const MainLayout = () => {
         if (iconName.includes("bot") || iconName.includes("tutor")) return Bot;
         if (iconName.includes("profile") || iconName.includes("user")) return UserRound;
         if (iconName.includes("library")) return Library;
+        if (iconName.includes("workflow")) return Workflow;
         return Circle;
     };
 
