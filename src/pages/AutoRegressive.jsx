@@ -78,6 +78,86 @@ const EmbeddingPreview = ({title, embedding, tokens}) => {
     );
 };
 
+const AttentionScorePreview = ({attention, tokens}) => {
+    const dimensions = Array.isArray(attention?.attentionScoreShape)
+        ? attention.attentionScoreShape
+        : null;
+    const preview = Array.isArray(attention?.attentionScoresPreview)
+        ? attention.attentionScoresPreview
+        : [];
+    const values = preview.flatMap((row) => Array.isArray(row) ? row : []);
+    const maxAbsValue = Math.max(...values.map((value) => Math.abs(Number(value) || 0)), 0.001);
+    const columnCount = preview[0]?.length || tokens.length || 6;
+    const matrixGridStyle = {
+        gridTemplateColumns: `58px repeat(${columnCount}, minmax(38px, 1fr))`
+    };
+
+    return (
+        <details className="ar-embedding-card ar-attention-card" open>
+            <summary>
+                <span className="ar-embedding-icon"><Hash size={16} aria-hidden="true" /></span>
+                <span className="ar-embedding-name">Attention scores</span>
+                <span className="ar-dimension-pill">
+                    {dimensions ? dimensions.join(" × ") : "Preview"}
+                </span>
+                <ChevronDown className="ar-embedding-chevron" size={16} aria-hidden="true" />
+            </summary>
+            <div className="ar-embedding-content">
+                {preview.length > 0 ? (
+                    <>
+                        <div className="ar-heatmap-legend" aria-label="Attention score scale">
+                            <span><i className="is-negative" /> Negative</span>
+                            <span><i className="is-neutral" /> Near zero</span>
+                            <span><i className="is-positive" /> Positive</span>
+                            <span className="ar-preview-note">
+                                Showing {preview.length} × {(preview[0]?.length ?? 0)} scores
+                            </span>
+                        </div>
+                        <div className="ar-attention-matrix" role="table" aria-label="Token attention score matrix">
+                            <div className="ar-attention-header" style={matrixGridStyle} aria-hidden="true">
+                                <span />
+                                {tokens.map((token, index) => (
+                                    <span key={`column-${token}-${index}`} title={token}>{token.replace("Ġ", " ")}</span>
+                                ))}
+                            </div>
+                            {preview.map((row, rowIndex) => (
+                                <div className="ar-attention-row" style={matrixGridStyle} role="row" key={`row-${rowIndex}`}>
+                                    <span
+                                        className="ar-attention-row-token"
+                                        role="rowheader"
+                                        title={tokens[rowIndex] ?? `Token ${rowIndex + 1}`}
+                                    >
+                                        {(tokens[rowIndex] ?? `Token ${rowIndex + 1}`).replace("Ġ", " ")}
+                                    </span>
+                                    {(Array.isArray(row) ? row : []).map((value, columnIndex) => {
+                                        const numericValue = Number(value) || 0;
+                                        const normalized = (numericValue + maxAbsValue) / (2 * maxAbsValue);
+                                        const hue = numericValue < 0 ? 258 : 158;
+                                        const lightness = 96 - normalized * 18;
+                                        return (
+                                            <span
+                                                className="ar-attention-score"
+                                                role="cell"
+                                                key={`score-${rowIndex}-${columnIndex}`}
+                                                style={{backgroundColor: `hsl(${hue} 58% ${lightness}%)`}}
+                                                title={`${tokens[rowIndex] ?? `Token ${rowIndex + 1}`} → ${tokens[columnIndex] ?? `Token ${columnIndex + 1}`}: ${numericValue.toFixed(4)}`}
+                                            >
+                                                {numericValue.toFixed(1)}
+                                            </span>
+                                        );
+                                    })}
+                                </div>
+                            ))}
+                        </div>
+                    </>
+                ) : (
+                    <p className="ar-no-preview">The model did not include a preview for attention scores.</p>
+                )}
+            </div>
+        </details>
+    );
+};
+
 const AutoRegressive = () => {
     const {csrf} = useAuth();
     const [query, setQuery] = useState(STARTER_QUERY);
@@ -532,7 +612,8 @@ const AutoRegressive = () => {
                                         ["Combined embedding", qkvEmbeddings.combinedEmbeddingShape],
                                         ["Query", qkvAttention.queryShape],
                                         ["Key", qkvAttention.keyShape],
-                                        ["Value", qkvAttention.valueShape]
+                                        ["Value", qkvAttention.valueShape],
+                                        ["Attention scores", qkvAttention.attentionScoreShape]
                                     ].map(([label, shape]) => (
                                         <div className="ar-shape-item" key={label}>
                                             <span>{label}</span>
@@ -560,6 +641,10 @@ const AutoRegressive = () => {
                                     </div>
                                 </div>
                                 <div className="ar-embedding-list">
+                                    <AttentionScorePreview
+                                        attention={qkvAttention}
+                                        tokens={qkvTokens}
+                                    />
                                     {[
                                         ["Query vector", {dimensions: qkvAttention.queryShape, preview: qkvAttention.queryPreview}],
                                         ["Key vector", {dimensions: qkvAttention.keyShape, preview: qkvAttention.keyPreview}],
