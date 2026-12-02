@@ -82,9 +82,12 @@ const AutoRegressive = () => {
     const {csrf} = useAuth();
     const [query, setQuery] = useState(STARTER_QUERY);
     const [topK, setTopK] = useState(10);
-    const [result, setResult] = useState(null);
+    const [predictionResult, setPredictionResult] = useState(null);
+    const [qkvResult, setQkvResult] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [activeTab, setActiveTab] = useState("prompt");
+    const [responseMode, setResponseMode] = useState("predictions");
 
     const handleSubmit = (event) => {
         event.preventDefault();
@@ -93,21 +96,41 @@ const AutoRegressive = () => {
 
         setLoading(true);
         setError("");
-        setResult(null);
+        if (responseMode === "predictions") setPredictionResult(null);
+        else setQkvResult(null);
+
+        const endpoint = responseMode === "predictions"
+            ? "/autoregressive/predict"
+            : "/autoregressive/generateQKV";
+        const requestBody = responseMode === "predictions"
+            ? {query: cleanedQuery, topk: Number(topK)}
+            : {query: cleanedQuery, topk: Number(topK)};
 
         callApi(
             "POST",
-            "/autoregressive/predict",
-            {query: cleanedQuery, topk: Number(topK)},
+            endpoint,
+            requestBody,
             null,
             (response) => {
                 setLoading(false);
-                const payload = response?.data?.predictions ? response.data : response;
-                if (!response?.status || !Array.isArray(payload?.predictions)) {
-                    setError(response?.message || "The model couldn't generate predictions. Please try again.");
+                const payload = response?.data && typeof response.data === "object"
+                    ? response.data
+                    : response;
+                if (response?.status === false) {
+                    setError(response?.message || "The model couldn't process the prompt. Please try again.");
                     return;
                 }
-                setResult(payload);
+                if (!payload || typeof payload !== "object") {
+                    setError("The model returned an unexpected response. Please try again.");
+                    return;
+                }
+                if (responseMode === "predictions") {
+                    setPredictionResult(payload);
+                    setActiveTab("predictions");
+                } else {
+                    setQkvResult(payload);
+                    setActiveTab("qkv");
+                }
             },
             csrf,
             (requestError) => {
@@ -117,15 +140,46 @@ const AutoRegressive = () => {
         );
     };
 
+    const result = predictionResult;
     const predictions = Array.isArray(result?.predictions) ? result.predictions : [];
     const maxProbability = Math.max(...predictions.map((prediction) => Number(prediction.probability) || 0), 1);
     const tokenNames = Array.isArray(result?.tokens) ? result.tokens : [];
     const tokenIds = Array.isArray(result?.tokenIds) ? result.tokenIds : [];
+    const embeddingShapes = result?.embeddings || {};
+    const attention = result?.attention || {};
     const embeddingTypes = [
-        ["Token embedding", result?.token_embedding],
-        ["Position embedding", result?.positional_embedding],
-        ["Combined embedding", result?.combined_embedding]
-    ].filter(([, embedding]) => embedding);
+        ["Token embedding", {
+            dimensions: embeddingShapes.tokenEmbeddingShape,
+            preview: result?.token_embedding?.preview
+        }],
+        ["Position embedding", {
+            dimensions: embeddingShapes.positionalEmbeddingShape,
+            preview: result?.positional_embedding?.preview
+        }],
+        ["Combined embedding", {
+            dimensions: embeddingShapes.combinedEmbeddingShape,
+            preview: result?.combined_embedding?.preview
+        }],
+        ["Query attention", {
+            dimensions: attention.queryShape,
+            preview: attention.queryPreview
+        }],
+        ["Key attention", {
+            dimensions: attention.keyShape,
+            preview: attention.keyPreview
+        }],
+        ["Value attention", {
+            dimensions: attention.valueShape,
+            preview: attention.valuePreview
+        }]
+    ].filter(([, embedding]) => embedding?.dimensions || embedding?.preview);
+    const vectorDimensions = embeddingShapes.combinedEmbeddingShape?.[2]
+        || attention.queryShape?.[2]
+        || 768;
+    const qkvTokens = Array.isArray(qkvResult?.tokens) ? qkvResult.tokens : [];
+    const qkvTokenIds = Array.isArray(qkvResult?.tokenIds) ? qkvResult.tokenIds : [];
+    const qkvAttention = qkvResult?.attention || {};
+    const qkvEmbeddings = qkvResult?.embeddings || {};
 
     return (
         <div className="ar-page">
@@ -141,6 +195,52 @@ const AutoRegressive = () => {
                 <div className="ar-model-badge"><span /> GPT-2 <span className="ar-badge-divider" /> AUTOREGRESSIVE</div>
             </section>
 
+            <div className="ar-tabs" role="tablist" aria-label="Auto-regressive workspace">
+                <button
+                    id="ar-tab-prompt"
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "prompt"}
+                    aria-controls="ar-prompt-panel"
+                    tabIndex={activeTab === "prompt" ? 0 : -1}
+                    className={activeTab === "prompt" ? "is-active" : ""}
+                    onClick={() => setActiveTab("prompt")}
+                >
+                    <WandSparkles size={15} aria-hidden="true" />
+                    Prompt
+                </button>
+                <button
+                    id="ar-tab-predictions"
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "predictions"}
+                    aria-controls="ar-predictions-panel"
+                    tabIndex={activeTab === "predictions" ? 0 : -1}
+                    className={activeTab === "predictions" ? "is-active" : ""}
+                    onClick={() => setActiveTab("predictions")}
+                >
+                    <Cpu size={15} aria-hidden="true" />
+                    Predictions
+                    {predictionResult && <span className="ar-ready-dot" aria-label="Prediction response available" />}
+                </button>
+                <button
+                    id="ar-tab-qkv"
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "qkv"}
+                    aria-controls="ar-qkv-panel"
+                    tabIndex={activeTab === "qkv" ? 0 : -1}
+                    className={activeTab === "qkv" ? "is-active" : ""}
+                    onClick={() => setActiveTab("qkv")}
+                >
+                    <Braces size={15} aria-hidden="true" />
+                    QKV Attention
+                    {qkvResult && <span className="ar-ready-dot" aria-label="QKV response available" />}
+                </button>
+            </div>
+
+            {activeTab === "prompt" && (
+                <div id="ar-prompt-panel" role="tabpanel" aria-labelledby="ar-tab-prompt">
             <form className="ar-prompt-card" onSubmit={handleSubmit}>
                 <div className="ar-card-heading">
                     <div className="ar-heading-icon"><WandSparkles size={17} aria-hidden="true" /></div>
@@ -165,6 +265,27 @@ const AutoRegressive = () => {
                     <span className="ar-character-count">{query.length}/1000</span>
                 </div>
 
+                <div className="ar-response-mode" aria-label="Choose endpoint">
+                    <button
+                        type="button"
+                        className={responseMode === "predictions" ? "is-active" : ""}
+                        onClick={() => setResponseMode("predictions")}
+                        disabled={loading}
+                    >
+                        <span>POST</span>
+                        /autoregressive/predict
+                    </button>
+                    <button
+                        type="button"
+                        className={responseMode === "qkv" ? "is-active" : ""}
+                        onClick={() => setResponseMode("qkv")}
+                        disabled={loading}
+                    >
+                        <span>POST</span>
+                        /autoregressive/generateQKV
+                    </button>
+                </div>
+
                 <div className="ar-form-footer">
                     <div className="ar-control-group">
                         <label htmlFor="ar-top-k"><Hash size={14} aria-hidden="true" /> Predictions</label>
@@ -180,13 +301,16 @@ const AutoRegressive = () => {
                             />
                             <span>top-k</span>
                         </div>
-                        <span className="ar-range-note">1–20 tokens</span>
+                        <span className="ar-range-note">1–50 tokens</span>
                     </div>
                     <div className="ar-form-actions">
-                        <span className="ar-api-hint"><span className="ar-method">POST</span> /autoregressive/predict</span>
+                        <span className="ar-api-hint">
+                            <span className="ar-method">POST</span>
+                            {responseMode === "predictions" ? "/autoregressive/predict" : "/autoregressive/generateQKV"}
+                        </span>
                         <button className="ar-run-button" type="submit" disabled={loading || !query.trim()}>
                             {loading ? <LoaderCircle className="ar-spinner" size={16} aria-hidden="true" /> : <Sparkles size={15} aria-hidden="true" />}
-                            {loading ? "Generating..." : "Generate predictions"}
+                            {loading ? "Generating..." : responseMode === "predictions" ? "Generate predictions" : "Generate QKV attention"}
                             {!loading && <ArrowUpRight size={15} aria-hidden="true" />}
                         </button>
                     </div>
@@ -219,6 +343,21 @@ const AutoRegressive = () => {
                     <p>Run a prediction to see the model&apos;s top continuations, token IDs, and embedding patterns.</p>
                     <button className="ar-example-button" type="button" onClick={() => setQuery(STARTER_QUERY)}>
                         <Check size={14} aria-hidden="true" /> Try the India example
+                    </button>
+                </section>
+            )}
+                </div>
+            )}
+
+            {activeTab === "predictions" && (
+                <div id="ar-predictions-panel" role="tabpanel" aria-labelledby="ar-tab-predictions">
+            {!result && !loading && !error && (
+                <section className="ar-empty-state">
+                    <div className="ar-empty-art" aria-hidden="true"><span className="ar-empty-spark"><Cpu size={22} /></span></div>
+                    <h3>No response yet</h3>
+                    <p>Enter a prompt and generate predictions to view the model response here.</p>
+                    <button className="ar-example-button" type="button" onClick={() => setActiveTab("prompt")}>
+                        Go to prompt
                     </button>
                 </section>
             )}
@@ -285,8 +424,9 @@ const AutoRegressive = () => {
                         </div>
                         <button className="ar-run-again" type="button" onClick={() => {
                             setQuery(result.query || query);
-                            setResult(null);
+                            setPredictionResult(null);
                             setError("");
+                            setActiveTab("prompt");
                         }}>
                             <RotateCcw size={14} aria-hidden="true" /> Adjust prompt &amp; run again
                         </button>
@@ -299,7 +439,7 @@ const AutoRegressive = () => {
                                 <h3>Inside the embedding space</h3>
                                 <p>Each token becomes a vector the model can understand.</p>
                             </div>
-                            <span className="ar-vector-dimensions">768 <small>dimensions</small></span>
+                            <span className="ar-vector-dimensions">{vectorDimensions} <small>dimensions</small></span>
                         </div>
                         {embeddingTypes.length > 0 ? (
                             <div className="ar-embedding-list">
@@ -319,6 +459,123 @@ const AutoRegressive = () => {
                             Color shows direction and strength for the previewed dimensions. Expand a row to inspect values.
                         </p>
                     </section>
+                </div>
+            )}
+                </div>
+            )}
+
+            {activeTab === "qkv" && (
+                <div id="ar-qkv-panel" role="tabpanel" aria-labelledby="ar-tab-qkv">
+                    {error && (
+                        <div className="ar-error" role="alert">
+                            <span className="ar-error-mark">!</span>
+                            <span>{error}</span>
+                            <button type="button" onClick={handleSubmit}>Try again</button>
+                        </div>
+                    )}
+                    {!qkvResult && !loading && !error && (
+                        <section className="ar-empty-state">
+                            <div className="ar-empty-art" aria-hidden="true">
+                                <span className="ar-empty-spark"><Braces size={22} /></span>
+                            </div>
+                            <h3>No QKV response yet</h3>
+                            <p>Choose <strong>generateQKV</strong> on the Prompt tab to inspect GPT-2 embeddings and attention vectors.</p>
+                            <button className="ar-example-button" type="button" onClick={() => {
+                                setResponseMode("qkv");
+                                setActiveTab("prompt");
+                            }}>
+                                Go to QKV prompt
+                            </button>
+                        </section>
+                    )}
+
+                    {loading && (
+                        <div className="ar-loading-state" role="status" aria-live="polite">
+                            <span className="ar-loading-icon"><LoaderCircle className="ar-spinner" size={19} aria-hidden="true" /></span>
+                            <span><strong>Inspecting attention</strong><small>GPT-2 is generating the query, key, and value vectors...</small></span>
+                        </div>
+                    )}
+
+                    {qkvResult && (
+                        <div className="ar-qkv-layout">
+                            <section className="ar-result-card ar-qkv-summary">
+                                <div className="ar-results-heading">
+                                    <div>
+                                        <p className="ar-section-eyebrow"><Braces size={13} aria-hidden="true" /> QKV RESPONSE</p>
+                                        <h3>Embedding &amp; attention vectors</h3>
+                                        <p className="ar-result-description">
+                                            Generated for <strong>“{qkvResult.query || query.trim()}”</strong>
+                                        </p>
+                                    </div>
+                                    <span className="ar-result-model">{qkvResult.model || "GPT-2"} <span className="ar-success-dot" /> ready</span>
+                                </div>
+
+                                <div className="ar-token-strip">
+                                    <div className="ar-subsection-heading">
+                                        <span>INPUT TOKENS</span>
+                                        <span>{qkvTokens.length} tokens</span>
+                                    </div>
+                                    <div className="ar-token-list">
+                                        {qkvTokens.map((token, index) => (
+                                            <span className="ar-token-chip" key={`${token}-${index}`}>
+                                                <code>{token}</code>
+                                                {qkvTokenIds[index] !== undefined && <small>{qkvTokenIds[index]}</small>}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="ar-shape-grid">
+                                    {[
+                                        ["Token embedding", qkvEmbeddings.tokenEmbeddingShape],
+                                        ["Position embedding", qkvEmbeddings.positionalEmbeddingShape],
+                                        ["Combined embedding", qkvEmbeddings.combinedEmbeddingShape],
+                                        ["Query", qkvAttention.queryShape],
+                                        ["Key", qkvAttention.keyShape],
+                                        ["Value", qkvAttention.valueShape]
+                                    ].map(([label, shape]) => (
+                                        <div className="ar-shape-item" key={label}>
+                                            <span>{label}</span>
+                                            <strong>{Array.isArray(shape) ? shape.join(" × ") : "Not returned"}</strong>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <button className="ar-run-again" type="button" onClick={() => {
+                                    setQkvResult(null);
+                                    setError("");
+                                    setResponseMode("qkv");
+                                    setActiveTab("prompt");
+                                }}>
+                                    <RotateCcw size={14} aria-hidden="true" /> Adjust prompt &amp; run again
+                                </button>
+                            </section>
+
+                            <section className="ar-result-card ar-embeddings-section">
+                                <div className="ar-embeddings-heading">
+                                    <div className="ar-heading-icon ar-heading-icon-blue"><Braces size={17} aria-hidden="true" /></div>
+                                    <div>
+                                        <h3>QKV attention previews</h3>
+                                        <p>Inspect the first returned vector values for each token.</p>
+                                    </div>
+                                </div>
+                                <div className="ar-embedding-list">
+                                    {[
+                                        ["Query vector", {dimensions: qkvAttention.queryShape, preview: qkvAttention.queryPreview}],
+                                        ["Key vector", {dimensions: qkvAttention.keyShape, preview: qkvAttention.keyPreview}],
+                                        ["Value vector", {dimensions: qkvAttention.valueShape, preview: qkvAttention.valuePreview}]
+                                    ].filter(([, vector]) => vector.dimensions || vector.preview).map(([title, vector]) => (
+                                        <EmbeddingPreview
+                                            key={title}
+                                            title={title}
+                                            embedding={vector}
+                                            tokens={qkvTokens}
+                                        />
+                                    ))}
+                                </div>
+                            </section>
+                        </div>
+                    )}
                 </div>
             )}
         </div>
